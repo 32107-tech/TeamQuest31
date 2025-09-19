@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <title>WebApp คาเฟ่บอร์ดเกม</title>
+  <style>
+    body { font-family: sans-serif; background: #fafafa; margin: 0; padding: 0; }
+    header { background: #4a2c82; color: white; padding: 10px; text-align: center; }
+    .container { padding: 20px; }
+    .hidden { display: none; }
+    .card { background: white; padding: 15px; margin: 10px 0; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); }
+    button { padding: 8px 15px; margin-top: 8px; border: none; border-radius: 5px; background: #4a2c82; color: white; cursor: pointer; }
+    button:hover { background: #361f61; }
+    textarea, input { width: 100%; padding: 6px; margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>☕ คาเฟ่บอร์ดเกม - WebApp องค์กรครอบครัว</h1>
+  </header>
+
+  <div class="container">
+    <!-- 🔐 Login -->
+    <div id="loginPage" class="card">
+      <h2>เข้าสู่ระบบ</h2>
+      <p><b>หมายเหตุ:</b> ใช้งานได้เฉพาะใน Wi-Fi ของร้าน (จำลอง)</p>
+      <input type="text" id="empCode" placeholder="ใส่รหัสพนักงาน เช่น E001 หรือ HEAD">
+      <button onclick="login()">เข้าสู่ระบบ</button>
+      <p id="loginMsg"></p>
+    </div>
+
+    <!-- 👩‍🍳 พนักงาน -->
+    <div id="employeePage" class="hidden">
+      <h2>หน้าพนักงาน</h2>
+      <p id="todayDate"></p>
+      <h3>หน้าที่วันนี้</h3>
+      <ul id="taskList"></ul>
+      <h3>สรุปผลการทำงาน</h3>
+      <textarea id="workSummary" placeholder="สรุปงานวันนี้..."></textarea>
+      <button onclick="saveWork()">บันทึกงาน</button>
+      <button onclick="checkout()">เช็คเอาท์</button>
+      <div id="empEvaluation" class="card hidden"></div>
+      <div id="empSalary" class="card hidden"></div>
+    </div>
+
+    <!-- 👨‍💼 หัวหน้า -->
+    <div id="managerPage" class="hidden">
+      <h2>หน้าหัวหน้า</h2>
+      <div id="reports"></div>
+      <h3>ตั้งเป้าหมายประจำวัน</h3>
+      <input type="text" id="dailyGoal" placeholder="เป้าหมายของวันนี้...">
+      <button onclick="setDailyGoal()">บันทึกเป้าหมาย</button>
+      <div id="goalDisplay"></div>
+    </div>
+  </div>
+
+<script>
+  const employees = {
+    "E001": { name: "พนักงาน A (บาริสต้า)", tasks: ["ทำกาแฟ", "จัดโต๊ะ"], salary: 200 },
+    "E002": { name: "พนักงาน B (ครัว)", tasks: ["เตรียมขนม", "ล้างจาน"], salary: 200 },
+    "E003": { name: "พนักงาน C (เสิร์ฟ)", tasks: ["เสิร์ฟเครื่องดื่ม", "ดูแลลูกค้า"], salary: 200 },
+    "HEAD": { name: "หัวหน้า", tasks: [], salary: 0 }
+  };
+
+  let currentUser = null;
+  let reports = JSON.parse(localStorage.getItem("reports") || "{}");
+  let dailyGoal = localStorage.getItem("dailyGoal") || "";
+
+  function login() {
+    const code = document.getElementById("empCode").value.trim();
+    if (!employees[code]) {
+      document.getElementById("loginMsg").textContent = "❌ รหัสพนักงานไม่ถูกต้อง";
+      return;
+    }
+    currentUser = code;
+    document.getElementById("loginPage").classList.add("hidden");
+    if (code === "HEAD") {
+      showManagerPage();
+    } else {
+      showEmployeePage(code);
+    }
+  }
+
+  function showEmployeePage(code) {
+    document.getElementById("employeePage").classList.remove("hidden");
+    const emp = employees[code];
+    document.getElementById("todayDate").textContent = "📅 วันนี้: " + new Date().toLocaleDateString("th-TH", {weekday:"long", year:"numeric", month:"long", day:"numeric"});
+    let list = document.getElementById("taskList");
+    list.innerHTML = "";
+    emp.tasks.forEach(t => {
+      let li = document.createElement("li");
+      li.textContent = t;
+      list.appendChild(li);
+    });
+    if (dailyGoal) {
+      let goalLi = document.createElement("li");
+      goalLi.textContent = "🎯 เป้าหมายพิเศษ: " + dailyGoal;
+      list.appendChild(goalLi);
+    }
+  }
+
+  function saveWork() {
+    let summary = document.getElementById("workSummary").value;
+    if (!summary) return alert("กรอกสรุปงานก่อน");
+    if (!reports[currentUser]) reports[currentUser] = [];
+    reports[currentUser].push({ date: new Date().toLocaleDateString(), summary, evaluation:null });
+    localStorage.setItem("reports", JSON.stringify(reports));
+    alert("บันทึกงานเรียบร้อย ✅");
+  }
+
+  function checkout() {
+    alert("ส่งสรุปงานไปที่หัวหน้าแล้ว 📤");
+    document.getElementById("employeePage").classList.add("hidden");
+    showManagerPage();
+  }
+
+  function showManagerPage() {
+    document.getElementById("managerPage").classList.remove("hidden");
+    let container = document.getElementById("reports");
+    container.innerHTML = "";
+    Object.keys(reports).forEach(emp => {
+      let div = document.createElement("div");
+      div.className = "card";
+      div.innerHTML = `<h3>${employees[emp].name}</h3>`;
+      reports[emp].forEach((r,i) => {
+        div.innerHTML += `
+          <p><b>${r.date}</b> - ${r.summary}</p>
+          <label>ประเมิน:</label>
+          <select onchange="evaluate('${emp}',${i},this.value)">
+            <option value="">เลือก</option>
+            <option value="ดี">ดี</option>
+            <option value="ปานกลาง">ปานกลาง</option>
+            <option value="ควรปรับปรุง">ควรปรับปรุง</option>
+          </select>
+        `;
+      });
+      container.appendChild(div);
+    });
+    document.getElementById("goalDisplay").textContent = "🎯 เป้าหมายวันนี้: " + (dailyGoal||"ยังไม่ได้ตั้ง");
+  }
+
+  function evaluate(emp, idx, val) {
+    reports[emp][idx].evaluation = val;
+    localStorage.setItem("reports", JSON.stringify(reports));
+    alert("✔ ประเมินเรียบร้อย");
+    showSalary(emp);
+  }
+
+  function setDailyGoal() {
+    dailyGoal = document.getElementById("dailyGoal").value;
+    localStorage.setItem("dailyGoal", dailyGoal);
+    document.getElementById("goalDisplay").textContent = "🎯 เป้าหมายวันนี้: " + dailyGoal;
+    alert("ตั้งเป้าหมายสำเร็จ ✅");
+  }
+
+  function showSalary(emp) {
+    let records = reports[emp];
+    let salaryPerDay = employees[emp].salary;
+    let total = records.length * salaryPerDay;
+    let bonus = records.filter(r => r.evaluation==="ดี").length * 20;
+    let div = document.getElementById("empSalary");
+    div.classList.remove("hidden");
+    div.innerHTML = `
+      <h3>💰 สรุปเงินเดือน</h3>
+      <p>ทำงาน ${records.length} วัน × ${salaryPerDay} บาท</p>
+      <p>โบนัสจากการประเมิน: ${bonus} บาท</p>
+      <p><b>รวม: ${total+bonus} บาท</b></p>
+    `;
+  }
+</script>
+</body>
+</html>
